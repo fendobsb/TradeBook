@@ -10,6 +10,7 @@ export default function SignupPage() {
   const [birthDate, setBirthDate] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [selectedPlan, setSelectedPlan] = useState("classic");
   const [message, setMessage] = useState("");
   const [loading, setLoading] = useState(false);
 
@@ -22,11 +23,12 @@ export default function SignupPage() {
       email,
       password,
       options: {
-        emailRedirectTo: "https://stunning-doodle-wvj5gq5xwgwv29ww-3000.app.github.dev/",
+        emailRedirectTo: `${window.location.origin}/auth/callback`,
         data: {
-            first_name: firstName,
-            last_name: lastName,
-            birth_date: birthDate,
+          first_name: firstName,
+          last_name: lastName,
+          birth_date: birthDate,
+          intended_plan: selectedPlan,
         },
       },
     });
@@ -39,13 +41,36 @@ export default function SignupPage() {
     }
 
     setMessage(
-      "Account created! Check your email to confirm your registration."
+      selectedPlan === "classic"
+        ? "Account created! Check your email to confirm your registration. Your Classic plan is selected."
+        : "Account created! Check your email to confirm your registration. Your selected plan will be activated after email confirmation and Stripe checkout."
     );
   }
 
+  const plans = [
+    {
+      id: "classic",
+      name: "Classic",
+      price: "Free",
+      description: "Essential trading journal and statistics.",
+    },
+    {
+      id: "premium",
+      name: "Premium",
+      price: "9.99 €/month",
+      description: "Advanced analysis and detailed statistics. 7-day free trial.",
+    },
+    {
+      id: "premium_plus",
+      name: "Premium Plus",
+      price: "19.99 €/month",
+      description: "All Premium features and exclusive tools. 7-day free trial.",
+    },
+  ];
+
   return (
     <main className="min-h-screen bg-[#080d18] text-white flex items-center justify-center px-5 py-12">
-      <div className="w-full max-w-md rounded-2xl border border-white/10 bg-[#111a2b] p-8 shadow-2xl">
+      <div className="w-full max-w-lg rounded-2xl border border-white/10 bg-[#111a2b] p-8 shadow-2xl">
         <div className="mb-8 text-center">
           <h1 className="text-3xl font-bold tracking-tight">
             <span className="text-emerald-400">Trade</span>Book
@@ -53,12 +78,16 @@ export default function SignupPage() {
           <p className="mt-2 text-sm text-slate-400">
             Track. Analyze. Improve.
           </p>
-          <h2 className="mt-7 text-xl font-semibold">Create your account</h2>
+          <h2 className="mt-7 text-xl font-semibold">
+            Create your account
+          </h2>
         </div>
 
         <form onSubmit={handleSignup} className="space-y-4">
           <div>
-            <label className="mb-1 block text-sm text-slate-300">First name</label>
+            <label className="mb-1 block text-sm text-slate-300">
+              First name
+            </label>
             <input
               required
               value={firstName}
@@ -69,7 +98,9 @@ export default function SignupPage() {
           </div>
 
           <div>
-            <label className="mb-1 block text-sm text-slate-300">Last name</label>
+            <label className="mb-1 block text-sm text-slate-300">
+              Last name
+            </label>
             <input
               required
               value={lastName}
@@ -80,7 +111,9 @@ export default function SignupPage() {
           </div>
 
           <div>
-            <label className="mb-1 block text-sm text-slate-300">Date of birth</label>
+            <label className="mb-1 block text-sm text-slate-300">
+              Date of birth
+            </label>
             <input
               required
               type="date"
@@ -91,7 +124,9 @@ export default function SignupPage() {
           </div>
 
           <div>
-            <label className="mb-1 block text-sm text-slate-300">Email</label>
+            <label className="mb-1 block text-sm text-slate-300">
+              Email
+            </label>
             <input
               required
               type="email"
@@ -103,7 +138,9 @@ export default function SignupPage() {
           </div>
 
           <div>
-            <label className="mb-1 block text-sm text-slate-300">Password</label>
+            <label className="mb-1 block text-sm text-slate-300">
+              Password
+            </label>
             <input
               required
               type="password"
@@ -113,6 +150,48 @@ export default function SignupPage() {
               className="w-full rounded-lg border border-white/10 bg-[#0b1220] px-4 py-3 outline-none focus:border-emerald-400"
               placeholder="At least 8 characters"
             />
+          </div>
+
+          <div className="border-t border-white/10 pt-5">
+            <h3 className="text-lg font-semibold mb-2">
+              Choose your TradeBook plan
+            </h3>
+            <p className="text-sm text-slate-400 mb-4">
+              Select the plan you want to start with.
+            </p>
+
+            <div className="space-y-3">
+              {plans.map((plan) => (
+                <label
+                  key={plan.id}
+                  className={`block cursor-pointer rounded-xl border p-4 transition ${
+                    selectedPlan === plan.id
+                      ? "border-emerald-400 bg-emerald-400/10"
+                      : "border-white/10 bg-[#0b1220] hover:border-white/30"
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-3">
+                    <div className="flex items-center gap-3">
+                      <input
+                        type="radio"
+                        name="plan"
+                        value={plan.id}
+                        checked={selectedPlan === plan.id}
+                        onChange={() => setSelectedPlan(plan.id)}
+                        className="accent-emerald-400"
+                      />
+                      <span className="font-semibold">{plan.name}</span>
+                    </div>
+                    <span className="text-emerald-400 text-sm font-semibold">
+                      {plan.price}
+                    </span>
+                  </div>
+                  <p className="ml-7 mt-2 text-xs text-slate-400">
+                    {plan.description}
+                  </p>
+                </label>
+              ))}
+            </div>
           </div>
 
           <button
@@ -137,4 +216,3 @@ export default function SignupPage() {
     </main>
   );
 }
-

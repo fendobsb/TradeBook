@@ -1,7 +1,7 @@
-
 "use client";
 
 import { useEffect, useState } from "react";
+import { supabase } from "@/lib/supabase";
 
 type Trade = {
   id: string;
@@ -24,6 +24,7 @@ export default function Home() {
   const [active, setActive] = useState("Dashboard");
   const [trades, setTrades] = useState<Trade[]>([]);
   const [showForm, setShowForm] = useState(false);
+  const [editingTradeId, setEditingTradeId] = useState<string | null>(null);
   const [asset, setAsset] = useState("");
   const [type, setType] = useState<"Long" | "Short">("Long");
   const [entry, setEntry] = useState("");
@@ -34,8 +35,38 @@ export default function Home() {
   const [error, setError] = useState("");
 
   useEffect(() => {
-    setDate(new Date().toISOString().slice(0, 10));
-  }, []);
+  setDate(new Date().toISOString().slice(0, 10));
+
+  async function loadTrades() {
+    const { data, error } = await supabase
+      .from("trades")
+      .select(
+        "id, asset, direction, entry_price, exit_price, quantity, fees, pnl, trade_date"
+      )
+      .order("trade_date", { ascending: false });
+
+    if (error) {
+      console.error("Erreur chargement trades:", error.message);
+      return;
+    }
+
+    const formattedTrades: Trade[] = (data ?? []).map((trade) => ({
+      id: trade.id,
+      asset: trade.asset,
+      type: trade.direction,
+      entry: Number(trade.entry_price),
+      exit: Number(trade.exit_price),
+      quantity: Number(trade.quantity),
+      fees: Number(trade.fees),
+      pnl: Number(trade.pnl),
+      date: trade.trade_date,
+    }));
+
+    setTrades(formattedTrades);
+  }
+
+  loadTrades();
+}, []);
 
   const totalPnl = trades.reduce((sum, trade) => sum + trade.pnl, 0);
   const winners = trades.filter((trade) => trade.pnl > 0).length;
@@ -50,60 +81,143 @@ export default function Home() {
     "Plans & pricing",
   ];
 
-  function addTrade(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
+  
 
-    const entryPrice = Number(entry);
-    const exitPrice = Number(exit);
-    const qty = Number(quantity);
-    const feeAmount = Number(fees);
+async function addTrade(event: React.FormEvent<HTMLFormElement>) {
+  event.preventDefault();
+  setError("");
 
-    if (
-      !asset.trim() ||
-      !entry ||
-      !exit ||
-      !quantity ||
-      entryPrice <= 0 ||
-      exitPrice <= 0 ||
-      qty <= 0 ||
-      feeAmount < 0 ||
-      !Number.isFinite(entryPrice) ||
-      !Number.isFinite(exitPrice) ||
-      !Number.isFinite(qty) ||
-      !Number.isFinite(feeAmount)
-    ) {
-      setError("Please enter valid trade details.");
-      return;
-    }
+  const entryPrice = Number(entry);
+  const exitPrice = Number(exit);
+  const qty = Number(quantity);
+  const feeAmount = Number(fees);
 
-    const gross =
-      type === "Long"
-        ? (exitPrice - entryPrice) * qty
-        : (entryPrice - exitPrice) * qty;
-
-    const newTrade: Trade = {
-      id: Date.now(),
-      asset: asset.trim().toUpperCase(),
-      type,
-      entry: entryPrice,
-      exit: exitPrice,
-      quantity: qty,
-      fees: feeAmount,
-      pnl: gross - feeAmount,
-      date,
-    };
-
-    setTrades((previous) => [newTrade, ...previous]);
-    setAsset("");
-    setEntry("");
-    setExit("");
-    setQuantity("");
-    setFees("0");
-    setDate(new Date().toISOString().slice(0, 10));
-    setError("");
-    setShowForm(false);
-    setActive("Trade journal");
+  if (
+    !asset.trim() ||
+    !entry ||
+    !exit ||
+    !quantity ||
+    entryPrice <= 0 ||
+    exitPrice <= 0 ||
+    qty <= 0 ||
+    feeAmount < 0 ||
+    !Number.isFinite(entryPrice) ||
+    !Number.isFinite(exitPrice) ||
+    !Number.isFinite(qty) ||
+    !Number.isFinite(feeAmount)
+  ) {
+    setError("Please enter valid trade details.");
+    return;
   }
+
+  const gross =
+    type === "Long"
+      ? (exitPrice - entryPrice) * qty
+      : (entryPrice - exitPrice) * qty;
+
+  const tradeValues = {
+    asset: asset.trim().toUpperCase(),
+    direction: type,
+    entry_price: entryPrice,
+    exit_price: exitPrice,
+    quantity: qty,
+    fees: feeAmount,
+    pnl: gross - feeAmount,
+    trade_date: date,
+  };
+
+  const result = editingTradeId
+    ? await supabase
+        .from("trades")
+        .update(tradeValues)
+        .eq("id", editingTradeId)
+        .select(
+          "id, asset, direction, entry_price, exit_price, quantity, fees, pnl, trade_date"
+        )
+        .single()
+    : await supabase
+        .from("trades")
+        .insert(tradeValues)
+        .select(
+          "id, asset, direction, entry_price, exit_price, quantity, fees, pnl, trade_date"
+        )
+        .single();
+
+  const { data, error } = result;
+
+  if (error) {
+    setError(error.message);
+    return;
+  }
+
+  const savedTrade: Trade = {
+    id: data.id,
+    asset: data.asset,
+    type: data.direction,
+    entry: Number(data.entry_price),
+    exit: Number(data.exit_price),
+    quantity: Number(data.quantity),
+    fees: Number(data.fees),
+    pnl: Number(data.pnl),
+    date: data.trade_date,
+  };
+
+  if (editingTradeId) {
+    setTrades((previous) =>
+      previous.map((trade) =>
+        trade.id === savedTrade.id ? savedTrade : trade
+      )
+    );
+  } else {
+    setTrades((previous) => [savedTrade, ...previous]);
+  }
+
+  setEditingTradeId(null);
+  setAsset("");
+  setEntry("");
+  setExit("");
+  setQuantity("");
+  setFees("0");
+  setDate(new Date().toISOString().slice(0, 10));
+  setError("");
+  setShowForm(false);
+  setActive("Trade journal");
+}
+
+
+async function deleteTrade(id: string) {
+  const confirmed = window.confirm(
+    "Are you sure you want to delete this trade?"
+  );
+
+  if (!confirmed) return;
+
+  const { error } = await supabase
+    .from("trades")
+    .delete()
+    .eq("id", id);
+
+  if (error) {
+    setError(error.message);
+    return;
+  }
+
+  setTrades((previous) =>
+    previous.filter((trade) => trade.id !== id)
+  );
+}
+function editTrade(trade: Trade) {
+  setEditingTradeId(trade.id);
+  setAsset(trade.asset);
+  setType(trade.type);
+  setEntry(String(trade.entry));
+  setExit(String(trade.exit));
+  setQuantity(String(trade.quantity));
+  setFees(String(trade.fees));
+  setDate(trade.date);
+  setError("");
+  setShowForm(true);
+}
 
   return (
     <main className="min-h-screen bg-[#080d16] text-white">
@@ -152,6 +266,27 @@ export default function Home() {
               <span className="rounded-full border border-white/10 px-4 py-2 text-xs text-slate-300">
                 EUR €
               </span>
+              <a
+  href="/profile"
+  className="rounded-xl border border-white/10 px-4 py-2 text-sm text-slate-300 hover:bg-white/10"
+>
+  Mon profil
+</a>
+              <button
+  onClick={async () => {
+    const { error } = await supabase.auth.signOut();
+
+    if (error) {
+      setError(error.message);
+      return;
+    }
+
+    window.location.href = "/login";
+  }}
+  className="rounded-xl border border-white/10 px-4 py-2 text-sm text-slate-300 hover:bg-white/10"
+>
+  Log out
+</button>
               <div className="flex h-10 w-10 items-center justify-center rounded-full bg-emerald-400/15 font-bold text-emerald-300">
                 T
               </div>
@@ -240,6 +375,7 @@ export default function Home() {
                       <th className="pb-4 pr-4">Entry</th>
                       <th className="pb-4 pr-4">Exit</th>
                       <th className="pb-4 text-right">Net P&L</th>
+                      <th className="pb-4 pl-4 text-right">Action</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -260,11 +396,29 @@ export default function Home() {
                               : "text-rose-400"
                           }`}
                         >
-                          {money(trade.pnl)}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
+                                                  
+        {money(trade.pnl)}
+      </td>
+      <td className="py-5 pl-4 text-right">
+        <button
+          type="button"
+          onClick={() => editTrade(trade)}
+          className="mr-3 text-blue-400 hover:text-blue-300"
+        >
+          Edit
+        </button>
+
+        <button
+          type="button"
+          onClick={() => deleteTrade(trade.id)}
+          className="text-rose-400 hover:text-rose-300"
+        >
+          Delete
+        </button>
+      </td>
+    </tr>
+  ))}
+</tbody>
                 </table>
               </div>
             )}
@@ -281,7 +435,9 @@ export default function Home() {
           <div className="my-8 w-full max-w-xl rounded-2xl border border-white/10 bg-[#111c2c] p-6 shadow-2xl">
             <div className="mb-6 flex items-center justify-between">
               <div>
-                <h2 className="text-xl font-bold">Add a trade</h2>
+                <h2 className="text-xl font-bold">
+  {editingTradeId ? "Edit trade" : "Add a trade"}
+</h2>
                 <p className="mt-1 text-sm text-slate-400">
                   Enter your trading details
                 </p>
