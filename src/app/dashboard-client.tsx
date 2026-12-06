@@ -33,6 +33,9 @@ export default function Home() {
   const [fees, setFees] = useState("0");
   const [date, setDate] = useState("");
   const [error, setError] = useState("");
+  const [searchAsset, setSearchAsset] = useState("");
+const [filterType, setFilterType] = useState("All");
+const [filterResult, setFilterResult] = useState("All");
 
   useEffect(() => {
   setDate(new Date().toISOString().slice(0, 10));
@@ -72,7 +75,21 @@ export default function Home() {
   const winners = trades.filter((trade) => trade.pnl > 0).length;
   const winRate = trades.length ? (winners / trades.length) * 100 : 0;
   const losers = trades.length - winners;
+const filteredTrades = trades.filter((trade) => {
+  const matchesAsset = trade.asset
+    .toLowerCase()
+    .includes(searchAsset.toLowerCase());
 
+  const matchesType =
+    filterType === "All" || trade.type === filterType;
+
+  const matchesResult =
+    filterResult === "All" ||
+    (filterResult === "Winning" && trade.pnl > 0) ||
+    (filterResult === "Losing" && trade.pnl < 0);
+
+  return matchesAsset && matchesType && matchesResult;
+});
   const menu = [
     "Dashboard",
     "Trade journal",
@@ -293,7 +310,7 @@ function editTrade(trade: Trade) {
             </div>
           </header>
 
-          <div className="mb-8 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+    <div className="mb-8 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
             {[
               {
                 label: "Net profit",
@@ -360,68 +377,90 @@ function editTrade(trade: Trade) {
               </p>
             </div>
 
-            {trades.length === 0 ? (
-              <p className="py-12 text-center text-slate-400">
-                No trades yet. Add your first trade!
-              </p>
-            ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full text-left text-sm">
-                  <thead className="text-xs text-slate-500">
-                    <tr className="border-b border-white/10">
-                      <th className="pb-4 pr-4">Date</th>
-                      <th className="pb-4 pr-4">Asset</th>
-                      <th className="pb-4 pr-4">Type</th>
-                      <th className="pb-4 pr-4">Entry</th>
-                      <th className="pb-4 pr-4">Exit</th>
-                      <th className="pb-4 text-right">Net P&L</th>
-                      <th className="pb-4 pl-4 text-right">Action</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {trades.map((trade) => (
-                      <tr
-                        key={trade.id}
-                        className="border-b border-white/5"
-                      >
-                        <td className="py-5 pr-4 text-slate-400">{trade.date}</td>
-                        <td className="py-5 pr-4 font-semibold">{trade.asset}</td>
-                        <td className="py-5 pr-4 text-slate-400">{trade.type}</td>
-                        <td className="py-5 pr-4 text-slate-400">{trade.entry}</td>
-                        <td className="py-5 pr-4 text-slate-400">{trade.exit}</td>
-                        <td
-                          className={`py-5 text-right font-semibold ${
-                            trade.pnl >= 0
-                              ? "text-emerald-400"
-                              : "text-rose-400"
-                          }`}
-                        >
-                                                  
-        {money(trade.pnl)}
-      </td>
-      <td className="py-5 pl-4 text-right">
-        <button
-          type="button"
-          onClick={() => editTrade(trade)}
-          className="mr-3 text-blue-400 hover:text-blue-300"
-        >
-          Edit
-        </button>
+            
+<div className="mb-6 grid grid-cols-1 gap-3 md:grid-cols-3">
+  <input
+    type="text"
+    placeholder="Search asset..."
+    value={searchAsset}
+    onChange={(e) => setSearchAsset(e.target.value)}
+    className="rounded-xl border border-white/10 bg-[#0b1422] px-4 py-3 text-white outline-none"
+  />
 
-        <button
-          type="button"
-          onClick={() => deleteTrade(trade.id)}
-          className="text-rose-400 hover:text-rose-300"
-        >
-          Delete
-        </button>
-      </td>
-    </tr>
-  ))}
-</tbody>
-                </table>
-              </div>
-            )}
+  <select
+    value={filterType}
+    onChange={(e) => setFilterType(e.target.value)}
+    className="rounded-xl border border-white/10 bg-[#0b1422] px-4 py-3 text-white"
+  >
+    <option value="All">All positions</option>
+    <option value="Long">Long</option>
+    <option value="Short">Short</option>
+  </select>
+
+  <select
+    value={filterResult}
+    onChange={(e) => setFilterResult(e.target.value)}
+    className="rounded-xl border border-white/10 bg-[#0b1422] px-4 py-3 text-white"
+  >
+    <option value="All">All results</option>
+    <option value="Winning">Winning trades</option>
+    <option value="Losing">Losing trades</option>
+  </select>
+</div>
+
+{trades.length === 0 ? (
+  <p className="py-12 text-center text-slate-400">
+    No trades yet. Add your first trade!
+  </p>
+) : filteredTrades.length === 0 ? (
+  <p className="py-12 text-center text-slate-400">
+    No trades match your filters.
+  </p>
+) : (
+  <div className="overflow-x-auto">
+    <table className="w-full text-left text-sm">
+      <thead className="text-xs text-slate-500">
+        <tr className="border-b border-white/10">
+          <th className="pb-4 pr-4">Date</th>
+          <th className="pb-4 pr-4">Asset</th>
+          <th className="pb-4 pr-4">Type</th>
+          <th className="pb-4 pr-4">Entry</th>
+          <th className="pb-4 pr-4">Exit</th>
+          <th className="pb-4 text-right">Net P&amp;L</th>
+          <th className="pb-4 pl-4 text-right">Action</th>
+        </tr>
+      </thead>
+      <tbody>
+        {filteredTrades.map((trade) => (
+          <tr key={trade.id} className="border-b border-white/5">
+            <td className="py-5 pr-4 text-slate-400">{trade.date}</td>
+            <td className="py-5 pr-4 font-semibold">{trade.asset}</td>
+            <td className="py-5 pr-4 text-slate-400">{trade.type}</td>
+            <td className="py-5 pr-4 text-slate-400">{trade.entry}</td>
+            <td className="py-5 pr-4 text-slate-400">{trade.exit}</td>
+            <td className={`py-5 text-right font-semibold ${trade.pnl >= 0 ? "text-emerald-400" : "text-rose-400"}`}>
+              {money(trade.pnl)}
+            </td>
+            <td className="py-5 pl-4 text-right">
+              <button
+                onClick={() => editTrade(trade)}
+                className="mr-3 text-emerald-400 hover:text-emerald-300"
+              >
+                Edit
+              </button>
+              <button
+                onClick={() => deleteTrade(trade.id)}
+                className="text-rose-400 hover:text-rose-300"
+              >
+                Delete
+              </button>
+            </td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  </div>
+)}
           </div>
 
           <footer className="mt-10 text-center text-xs text-slate-600">
